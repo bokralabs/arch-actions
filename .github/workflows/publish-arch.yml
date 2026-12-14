@@ -1,0 +1,44 @@
+name: Publish Architecture Atlas
+on:
+  workflow_call:
+    inputs:
+      slug:
+        required: false
+        type: string
+        default: ''
+      config-file:
+        required: false
+        type: string
+        default: '.arch.yml'
+      history-depth:
+        required: false
+        type: string
+        default: '1'
+      subpath:
+        required: false
+        type: string
+        default: ''
+    secrets:
+      ARCH_URL:
+        required: false
+      ARCH_PUBLISH_TOKEN:
+        required: true
+
+jobs:
+  arch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: bokralabs/arch-actions@v1
+        with:
+          slug: ${{ inputs.slug }}
+          config-file: ${{ inputs.config-file }}
+          history-depth: ${{ inputs.history-depth }}
+          subpath: ${{ inputs.subpath }}
+          arch-url: ${{ secrets.ARCH_URL || 'https://arch.egouda.xyz' }}
+          arch-token: ${{ secrets.ARCH_PUBLISH_TOKEN }}

@@ -1,0 +1,67 @@
+name: 'Arch Atlas C4 & Code Extractor'
+description: 'Deterministically extract C4 architecture diagrams, AST symbols, routes, tables, and code outlines into Arch Atlas on merge to main.'
+author: 'BokraLabs'
+branding:
+  icon: 'git-branch'
+  color: 'teal'
+inputs:
+  slug:
+    description: 'Target projection slug (defaults to .arch.yml slug or repository name)'
+    required: false
+    default: ''
+  arch-url:
+    description: 'Base URL of Arch Atlas instance (e.g. https://arch.egouda.xyz)'
+    required: true
+  arch-token:
+    description: 'Scoped bearer token for POST /api/ci/projections/:slug'
+    required: true
+  config-file:
+    description: 'Path to .arch.yml manifest inside the repo'
+    required: false
+    default: '.arch.yml'
+  history-depth:
+    description: 'Number of commits/tags to extract (1 = HEAD only, >1 = historical backfill)'
+    required: false
+    default: '1'
+  subpath:
+    description: 'Optional subdirectory inside monorepo'
+    required: false
+    default: ''
+  dry-run:
+    description: 'Extract JSON without publishing HTTP POST'
+    required: false
+    default: 'false'
+outputs:
+  published-slugs:
+    description: 'Comma-separated list of published projection slugs'
+    value: ${{ steps.run-extract.outputs.published_slugs }}
+runs:
+  using: 'composite'
+  steps:
+    - name: Extract and Publish Architecture Projection
+      id: run-extract
+      shell: bash
+      env:
+        ARCH_URL: ${{ inputs.arch-url }}
+        ARCH_PUBLISH_TOKEN: ${{ inputs.arch-token }}
+        INPUT_SLUG: ${{ inputs.slug }}
+        INPUT_CONFIG: ${{ inputs.config-file }}
+        INPUT_HISTORY: ${{ inputs.history-depth }}
+        INPUT_SUBPATH: ${{ inputs.subpath }}
+        INPUT_DRY_RUN: ${{ inputs.dry-run }}
+      run: |
+        set -euo pipefail
+        ARGS=(
+          --repo "${{ github.workspace }}"
+          --config "$INPUT_CONFIG"
+          --history "${INPUT_HISTORY:-1}"
+          --arch-url "$ARCH_URL"
+        )
+        if [ -n "$INPUT_SLUG" ]; then ARGS+=(--slug "$INPUT_SLUG"); fi
+        if [ -n "$INPUT_SUBPATH" ]; then ARGS+=(--subpath "$INPUT_SUBPATH"); fi
+        if [ "$INPUT_DRY_RUN" = "true" ]; then
+          ARGS+=(--dry-run)
+        else
+          ARGS+=(--publish)
+        fi
+        python3 "${{ github.action_path }}/extractor/extract_arch.py" "${ARGS[@]}"
