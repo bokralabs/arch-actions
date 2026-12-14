@@ -80,6 +80,32 @@ class ExtractorTests(unittest.TestCase):
             self.assertEqual(len(published_calls), 1)
             self.assertEqual(published_calls[0][2], "mini-svc")
 
+    def test_history_multi_commit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "config", "user.email", "ci@bokralabs.com"], cwd=root, check=True)
+            subprocess.run(["git", "config", "user.name", "BokraLabs CI"], cwd=root, check=True)
+            (root / "app.py").write_text("def v1():\n    return 1\n", encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "v1 commit"], cwd=root, check=True)
+            (root / "app.py").write_text("def v1():\n    return 1\n\ndef v2():\n    return 2\n", encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "v2 commit"], cwd=root, check=True)
+
+            published_calls = []
+
+            def fake_publish(arch_url, token, slug, payload):
+                published_calls.append((payload["commitMessage"], len(payload["codeFiles"])))
+                return {"revisionId": len(published_calls), "totalRevisions": len(published_calls)}
+
+            with patch.object(extract_arch, "publish_payload", side_effect=fake_publish):
+                res = extract_arch.run_for_target(
+                    root, "hist-svc", {}, "", 2, "https://arch.egouda.xyz", "tok123", True, None
+                )
+            self.assertEqual(len(res), 2)
+            self.assertEqual([c[0] for c in published_calls], ["v1 commit", "v2 commit"])
+
 
 if __name__ == "__main__":
     unittest.main()

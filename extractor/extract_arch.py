@@ -870,8 +870,6 @@ def select_history_commits(repo: Path, depth: int, subpath: str = "") -> list[st
 
 def materialize_commit_tree(repo: Path, sha: str, dest: Path) -> None:
     proc = subprocess.run(["git", "-C", str(repo), "archive", sha], capture_output=True, check=True)
-    with tarfile.open(fileobj=tempfile.SpooledTemporaryFile()) as _:
-        pass
     tar_path = dest.parent / f"{sha}.tar"
     tar_path.write_bytes(proc.stdout)
     with tarfile.open(tar_path, "r") as tf:
